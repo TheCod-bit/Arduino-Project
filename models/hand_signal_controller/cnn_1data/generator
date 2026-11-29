@@ -1,0 +1,89 @@
+
+import csv
+import random
+from pathlib import Path
+
+# Output directory
+BASE_DIR = Path(__file__).parent / "data" / "synthetic"
+
+CLASSES = [
+    "approach",
+    "retreat",
+    "approach_retreat",
+    "idle"
+]
+
+RECORDINGS_PER_CLASS = 100
+SAMPLES_PER_RECORDING = 32
+SAMPLE_INTERVAL_MS = 100
+
+random.seed(42)
+
+
+def generate_recording(label):
+    # Random starting distance
+    start = random.uniform(80, 180)
+
+    # Random movement strength
+    movement = random.uniform(15, 45)
+
+    distances = []
+
+    for i in range(SAMPLES_PER_RECORDING):
+        progress = i / (SAMPLES_PER_RECORDING - 1)
+
+        if label == "approach":
+            distance = start - movement * progress
+
+        elif label == "retreat":
+            distance = start + movement * progress
+
+        elif label == "approach_retreat":
+            if progress < 0.5:
+                distance = start - movement * (progress * 2)
+            else:
+                distance = (
+                    start - movement
+                    + movement * ((progress - 0.5) * 2)
+                )
+
+        else:  # idle
+            distance = start + random.uniform(-2, 2)
+
+        # Add realistic measurement variation
+        noise = random.gauss(0, 1.5)
+        distance += noise
+
+        distance = max(2, min(400, distance))
+        distances.append(round(distance, 2))
+
+    return distances
+
+
+def create_dataset():
+    for label in CLASSES:
+        folder = BASE_DIR / label
+        folder.mkdir(parents=True, exist_ok=True)
+
+        for recording_number in range(RECORDINGS_PER_CLASS):
+            distances = generate_recording(label)
+
+            filename = folder / f"synthetic_{recording_number + 1:03}.csv"
+
+            with open(filename, "w", newline="") as file:
+                writer = csv.writer(file)
+
+                writer.writerow(["timestamp_ms", "distance_cm"])
+
+                for i, distance in enumerate(distances):
+                    timestamp = i * SAMPLE_INTERVAL_MS
+                    writer.writerow([timestamp, distance])
+
+        print(f"Created {RECORDINGS_PER_CLASS} recordings for {label}")
+
+    print("\nSynthetic dataset created successfully!")
+    print(f"Location: {BASE_DIR}")
+
+
+if __name__ == "__main__":
+    create_dataset()
